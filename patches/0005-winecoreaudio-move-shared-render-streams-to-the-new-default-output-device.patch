@@ -22,11 +22,11 @@ On Wine 11.23, prepare a replacement HALOutput and its mixer for the
 new endpoint before stopping the old unit. Restore the old unit if
 starting the new unit fails.
 ---
- dlls/winecoreaudio.drv/coreaudio.c | 155 ++++++++++++++++++++++++++++++++++++-
- 1 file changed, 153 insertions(+), 2 deletions(-)
+ dlls/winecoreaudio.drv/coreaudio.c | 166 ++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 162 insertions(+), 4 deletions(-)
 
 diff --git i/dlls/winecoreaudio.drv/coreaudio.c w/dlls/winecoreaudio.drv/coreaudio.c
-index 28762a2e50..b650fcc183 100644
+index 28762a2e50..b8e600f885 100644
 --- i/dlls/winecoreaudio.drv/coreaudio.c
 +++ w/dlls/winecoreaudio.drv/coreaudio.c
 @@ -42,6 +42,8 @@
@@ -71,7 +71,7 @@ index 28762a2e50..b650fcc183 100644
              comp_desc.componentType = kAudioUnitType_Mixer;
              comp_desc.componentSubType = kAudioUnitSubType_SpatialMixer;
              comp_desc.componentManufacturer = kAudioUnitManufacturer_Apple;
-@@ -1241,6 +1245,150 @@ static HRESULT get_device_sample_rate(AudioDeviceID dev_id, EDataFlow flow,
+@@ -1241,6 +1245,152 @@ static HRESULT get_device_sample_rate(AudioDeviceID dev_id, EDataFlow flow,
      return S_OK;
  }
  
@@ -144,9 +144,11 @@ index 28762a2e50..b650fcc183 100644
 +        goto failed;
 +    }
 +
++    os_unfair_lock_lock(&stream->lock);
 +    stream->unit = unit;
 +    stream->dev_id = dev_id;
 +    stream->dev_desc = dev_desc;
++    os_unfair_lock_unlock(&stream->lock);
 +    AudioComponentInstanceDispose(old_unit);
 +    if(old_mixer) AudioComponentInstanceDispose(old_mixer);
 +    return;
@@ -222,7 +224,7 @@ index 28762a2e50..b650fcc183 100644
  static NTSTATUS unix_create_stream(void *args)
  {
      struct create_stream_params *params = args;
-@@ -1360,6 +1508,7 @@ static NTSTATUS unix_create_stream(void *args)
+@@ -1360,6 +1510,7 @@ static NTSTATUS unix_create_stream(void *args)
          stream->cap_bufsize_frames = muldiv(params->duration, stream->dev_desc.mSampleRate, 10000000);
          stream->cap_buffer = malloc(stream->cap_bufsize_frames * stream->fmt->nBlockAlign);
      }
@@ -230,7 +232,7 @@ index 28762a2e50..b650fcc183 100644
      params->result = S_OK;
  
  end:
-@@ -1383,6 +1532,8 @@ static NTSTATUS unix_release_stream( void *args )
+@@ -1383,6 +1534,8 @@ static NTSTATUS unix_release_stream( void *args )
      struct coreaudio_stream *stream = handle_get_stream(params->stream);
      SIZE_T size;
  
@@ -239,3 +241,33 @@ index 28762a2e50..b650fcc183 100644
      if(stream->timer_thread){
          stream->please_quit = TRUE;
          NtWaitForSingleObject(stream->timer_thread, FALSE, NULL);
+@@ -2157,6 +2310,7 @@ static NTSTATUS unix_set_volumes(void *args)
+     struct set_volumes_params *params = args;
+     struct coreaudio_stream *stream = handle_get_stream(params->stream);
+     Float32 level = params->master_volume;
++    AudioDeviceID dev_id;
+     OSStatus sc;
+     UINT32 i;
+     AudioObjectPropertyAddress prop_addr = {
+@@ -2165,7 +2319,11 @@ static NTSTATUS unix_set_volumes(void *args)
+         kAudioObjectPropertyElementMain
+     };
+ 
+-    sc = AudioObjectSetPropertyData(stream->dev_id, &prop_addr, 0, NULL, sizeof(float), &level);
++    os_unfair_lock_lock(&stream->lock);
++    dev_id = stream->dev_id;
++    os_unfair_lock_unlock(&stream->lock);
++
++    sc = AudioObjectSetPropertyData(dev_id, &prop_addr, 0, NULL, sizeof(float), &level);
+     if (sc == noErr)
+         level = 1.0f;
+     else
+@@ -2176,7 +2334,7 @@ static NTSTATUS unix_set_volumes(void *args)
+ 
+         prop_addr.mElement = i;
+ 
+-        sc = AudioObjectSetPropertyData(stream->dev_id, &prop_addr, 0, NULL, sizeof(float), &vol);
++        sc = AudioObjectSetPropertyData(dev_id, &prop_addr, 0, NULL, sizeof(float), &vol);
+         if (sc != noErr) {
+             WARN("Couldn't set channel #%u volume: %x\n", i, (int)sc);
+         }
