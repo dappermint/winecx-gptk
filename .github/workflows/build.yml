@@ -54,11 +54,9 @@ env:
   # the kosmickrisp lane is dispatch-only: a push never builds it and a tree
   # carrying it never publishes
   KOSMICKRISP_ENABLED: ${{ inputs.kosmickrisp == true }}
-  # the wine1119 branch of our winecx import: crossover 26.3's diff merged
-  # onto wine 11.19 with every patch committed in-tree, so patches/ is empty
-  # on this branch and the apply loop is a no-op.
+  # wine1123 carries the crossover 26.3 and GPTK patches in the source tree.
   WINECX_REPO: https://github.com/dappermint/winecx.git
-  WINECX_COMMIT: 5de90fc7aaa86b5f23b5001d426ce37c9340a59a
+  WINECX_COMMIT: d203bd7d572a79c40413d7ac4a8c87e212345b53
   NIXPKGS_REV: ac62194c3917d5f474c1a844b6fd6da2db95077d
   MOLTENVK_VERSION: "1.4.2"
   FAUDIO_VERSION: "26.10"
