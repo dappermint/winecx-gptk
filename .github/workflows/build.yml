@@ -364,7 +364,7 @@ jobs:
           command -v cmake >/dev/null || { echo "::error::cmake not on PATH"; exit 1; }
           src="$RUNNER_TEMP/SDL2-$SDL2_VERSION.tar.gz"
           curl -fsSL -o "$src" \
-            "https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-$SDL2_VERSION.tar.gz"
+            "https://www.libsdl.org/release/SDL2-$SDL2_VERSION.tar.gz"
           echo "$SDL2_SHA256  $src" | shasum -a 256 -c -
           rm -rf "$RUNNER_TEMP/SDL2-$SDL2_VERSION" "$RUNNER_TEMP/sdl2-build" "$RUNNER_TEMP/sdl2-x86_64"
           tar -xzf "$src" -C "$RUNNER_TEMP"
