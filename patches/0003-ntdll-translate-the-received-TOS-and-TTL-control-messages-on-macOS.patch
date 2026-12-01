@@ -32,11 +32,11 @@ same treatment.
  dlls/ntdll/unix/socket.c | 15 +++++++++++++++
  1 file changed, 15 insertions(+)
 
-diff --git a/dlls/ntdll/unix/socket.c b/dlls/ntdll/unix/socket.c
-index 9674d0f..71b30a5 100644
---- a/dlls/ntdll/unix/socket.c
-+++ b/dlls/ntdll/unix/socket.c
-@@ -432,6 +432,9 @@ static int convert_control_headers(struct msghdr *hdr, WSABUF *control)
+diff --git i/dlls/ntdll/unix/socket.c w/dlls/ntdll/unix/socket.c
+index 37810f93ae..8674f2dc9c 100644
+--- i/dlls/ntdll/unix/socket.c
++++ w/dlls/ntdll/unix/socket.c
+@@ -433,6 +433,9 @@ static int convert_control_headers(struct msghdr *hdr, WSABUF *control, unsigned
  
  #if defined(IP_TOS)
                      case IP_TOS:
@@ -45,8 +45,8 @@ index 9674d0f..71b30a5 100644
 +#endif
                      {
                          INT tos = *(unsigned char *)CMSG_DATA(cmsg_unix);
-                         ptr = fill_control_message( WS_IPPROTO_IP, WS_IP_TOS, ptr, &ctlsize,
-@@ -451,6 +454,18 @@ static int convert_control_headers(struct msghdr *hdr, WSABUF *control)
+                         if (ctrlrecv_options & SERVER_SOCKET_RECV_TOS)
+@@ -462,6 +465,18 @@ static int convert_control_headers(struct msghdr *hdr, WSABUF *control, unsigned
                      }
  #endif /* IP_TTL */
  
@@ -65,6 +65,3 @@ index 9674d0f..71b30a5 100644
                      default:
                          FIXME("Unhandled IPPROTO_IP message header type %d\n", cmsg_unix->cmsg_type);
                          break;
--- 
-2.56.0
-
