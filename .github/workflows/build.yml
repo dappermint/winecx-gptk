@@ -56,7 +56,7 @@ env:
   KOSMICKRISP_ENABLED: ${{ inputs.kosmickrisp == true }}
   # wine1123 carries the crossover 26.3 and GPTK patches in the source tree.
   WINECX_REPO: https://github.com/dappermint/winecx.git
-  WINECX_COMMIT: d203bd7d572a79c40413d7ac4a8c87e212345b53
+  WINECX_COMMIT: b88b9baca23421b0973c3865ca7555835bb7db33
   NIXPKGS_REV: ac62194c3917d5f474c1a844b6fd6da2db95077d
   MOLTENVK_VERSION: "1.4.2"
   FAUDIO_VERSION: "26.10"
