@@ -1,0 +1,34 @@
+From fbdc6783c560ecdc697002bc8fd2bca09a0c6de8 Mon Sep 17 00:00:00 2001
+From: ethancai858 <48871640+ethancai858@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 19:27:47 -0800
+Subject: [PATCH] winegstreamer: disable D3D awareness on macOS.
+
+---
+ dlls/winegstreamer/video_decoder.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/winegstreamer/video_decoder.c b/dlls/winegstreamer/video_decoder.c
+index 687a4b4..5f17498 100644
+--- a/dlls/winegstreamer/video_decoder.c
++++ b/dlls/winegstreamer/video_decoder.c
+@@ -1708,9 +1708,15 @@ static HRESULT video_decoder_create_with_types(const GUID *const *input_types, U
+         goto failed;
+     if (FAILED(hr = MFCreateAttributes(&decoder->attributes, 16)))
+         goto failed;
++    /* On macOS / D3DMetal, planar DXGI textures (NV12) cannot be created with
++     * CPU access, so mfplat's dxgi_surface_buffer_create_readback_texture fails
++     * with E_INVALIDARG when output_sample copies CPU-decoded frames into the
++     * allocator's D3D11 NV12 surfaces. Since this decoder always decodes into
++     * CPU memory anyway, advertise software output on macOS so callers take
++     * CPU IMFMediaBuffer samples instead. */
+     if (FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes, &MF_LOW_LATENCY, FALSE))
+-            || FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes, &MF_SA_D3D_AWARE, TRUE))
+-            || FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes, &MF_SA_D3D11_AWARE, TRUE))
++            || FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes, &MF_SA_D3D_AWARE, !is_macos()))
++            || FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes, &MF_SA_D3D11_AWARE, !is_macos()))
+             || FAILED(hr = IMFAttributes_SetUINT32(decoder->attributes,
+                     &MFT_DECODER_EXPOSE_OUTPUT_TYPES_IN_NATIVE_ORDER, FALSE)))
+         goto failed;
+-- 
+2.54.0 (Apple Git-157)
+

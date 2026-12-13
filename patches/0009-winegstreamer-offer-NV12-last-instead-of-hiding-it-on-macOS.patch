@@ -1,0 +1,69 @@
+From 514edf1c13330657e0c1dc1cd20cd3d0d0721766 Mon Sep 17 00:00:00 2001
+From: ethancai858 <48871640+ethancai858@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 19:27:29 -0800
+Subject: [PATCH] winegstreamer: offer NV12 last instead of hiding it on macOS.
+
+---
+ dlls/winegstreamer/video_decoder.c | 44 ++++++++++++++++++++++++++----
+ 1 file changed, 38 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/winegstreamer/video_decoder.c b/dlls/winegstreamer/video_decoder.c
+index bae884c..687a4b4 100644
+--- a/dlls/winegstreamer/video_decoder.c
++++ b/dlls/winegstreamer/video_decoder.c
+@@ -605,14 +605,46 @@ static HRESULT WINAPI transform_GetOutputAvailableType(IMFTransform *iface, DWOR
+     if (index >= decoder->output_type_count)
+         return MF_E_NO_MORE_TYPES;
+ 
+-    /* CW HACK 26265 */
+-    if (is_macos() && IsEqualGUID(decoder->output_types[index], &MFVideoFormat_NV12))
++    /* CW HACK 26265: on macOS, don't offer NV12 first. Hiding it altogether
++     * breaks applications that only accept NV12 output, such as Unreal
++     * Engine 5's Electra media player, which enumerates every output type,
++     * finds no NV12 and gives up on the video. Offer it last instead, so
++     * applications that take the first type still get the hack's choice.
++     * WINE_MF_HIDE_NV12=1 restores hiding it. */
++    if (is_macos())
+     {
+-        WARN("Skipping NV12 output format\n");
+-        index++;
++        static int hide_nv12 = -1;
++        DWORD i, nv12 = decoder->output_type_count;
+ 
+-        if (index >= decoder->output_type_count)
+-            return MF_E_NO_MORE_TYPES;
++        if (hide_nv12 == -1)
++        {
++            const char *env = getenv("WINE_MF_HIDE_NV12");
++            hide_nv12 = env && *env && *env != '0';
++        }
++
++        for (i = 0; i < decoder->output_type_count; ++i)
++        {
++            if (IsEqualGUID(decoder->output_types[i], &MFVideoFormat_NV12))
++            {
++                nv12 = i;
++                break;
++            }
++        }
++
++        if (nv12 < decoder->output_type_count)
++        {
++            if (hide_nv12)
++            {
++                if (index >= decoder->output_type_count - 1)
++                    return MF_E_NO_MORE_TYPES;
++                if (index >= nv12)
++                    index++;
++            }
++            else if (index == decoder->output_type_count - 1)
++                index = nv12;
++            else if (index >= nv12)
++                index++;
++        }
+     }
+ 
+     return create_output_media_type(decoder, decoder->output_types[index], NULL, type);
+-- 
+2.54.0 (Apple Git-157)
+
